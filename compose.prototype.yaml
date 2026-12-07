@@ -1,0 +1,40 @@
+name: earthquake-three-arena-prototype
+
+services:
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: quakes
+      POSTGRES_USER: quakes
+      POSTGRES_PASSWORD: quakes-local-only
+    volumes:
+      - prototype-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quakes -d quakes"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.prototype
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    ports:
+      - "127.0.0.1:8004:8000"
+    environment:
+      PYTHONPATH: src
+      POSTGRES_HOST: db
+      POSTGRES_DB: quakes
+      POSTGRES_USER: quakes
+      POSTGRES_PASSWORD: quakes-local-only
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+    depends_on:
+      db:
+        condition: service_healthy
+        
+volumes:
+  prototype-postgres:

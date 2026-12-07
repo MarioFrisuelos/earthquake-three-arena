@@ -1,0 +1,41 @@
+[project]
+name = "earthquake-three-arena"
+version = "0.1.0"
+description = "Earthquake 3 Arena - ETL - Prototype 1"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "Django>=5.2,<5.3",
+    "djangorestframework>=3.16,<4",
+    "celery[redis]>=5.5,<6",
+    "psycopg[binary]>=3.2,<4",
+    "requests>=2.32,<3",
+    "gunicorn>=23,<26",
+    "drf-spectacular>=0.29,<0.30",
+]
+
+[tool.poetry]
+package-mode = false
+requires-poetry = ">=2.2,<2.3"
+
+[dependency-groups]
+dev = [
+    "pytest>=9,<10",
+    "pytest-django>=4.11,<5",
+    "ruff>=0.17,<0.18",
+]
+
+[tool.poetry.group.dev]
+optional = true
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "--strict-config --strict-markers"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

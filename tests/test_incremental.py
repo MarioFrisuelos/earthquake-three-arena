@@ -54,3 +54,14 @@ def test_run_defaults_and_latest_order():
     assert first.status == "running"
     assert (first.processed, first.rejected, first.windows) == (0, 0, 0)
     assert first.rejection_sample == []
+
+
+def test_number_and_timestamp_validation():
+    from earthquakes.ingestion import number, timestamp
+
+    assert number(4) == 4.0
+    assert number(None, optional=True) is None
+    assert timestamp(0).isoformat() == "1970-01-01T00:00:00+00:00"
+    for value in (True, "4", float("nan"), float("inf"), None):
+        with pytest.raises(ValueError):
+            number(value)

@@ -21,3 +21,13 @@ FIELDS = (
     "depth_km",
     "source_url",
 )
+
+def number(value, optional=False):
+    if value is None and optional:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError("expected a finite number")
+    return float(value)
+
+def timestamp(value):
+    return datetime.fromtimestamp(number(value) / 1000, tz=dt_timezone.utc)

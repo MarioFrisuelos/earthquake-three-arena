@@ -175,3 +175,13 @@ def test_window_rollback_and_commit():
     assert Earthquake.objects.count() == 2
     assert state.completed_until == end
     assert (run.windows, run.processed) == (1, 2)
+
+
+def test_retry_after_parsing():
+    from earthquakes.clients.usgs import retry_delay
+
+    assert retry_delay("60") == 60
+    assert retry_delay("-1") == 0
+    assert retry_delay(None) is None
+    assert retry_delay("not a date") is None
+    assert retry_delay("Wed, 01 Jan 2020 00:00:00 GMT") == 0

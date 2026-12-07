@@ -319,3 +319,16 @@ def test_sync_command_wiring_without_network():
         
     assert "completed" in output.getvalue()
 
+
+def test_task_honors_minimum_retry_delay():
+    from unittest.mock import patch
+
+    from earthquakes.clients.usgs import RetryableSourceError
+    from earthquakes.tasks import sync_earthquakes
+
+    with patch("earthquakes.tasks.sync", side_effect=RetryableSourceError("429", 100)):
+        with patch.object(sync_earthquakes, "retry", side_effect=RuntimeError("retry")) as retry:
+            with pytest.raises(RuntimeError, match="retry"):
+                sync_earthquakes.run()
+                
+            assert retry.call_args.kwargs["countdown"] >= 100

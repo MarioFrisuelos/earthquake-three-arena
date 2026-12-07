@@ -421,8 +421,23 @@ def test_status_before_any_import():
     from rest_framework.test import APIClient
 
     response = APIClient().get("/api/v1/sync-status/")
-    
+
     assert response.status_code == 200
     assert response.data["status"] == "not_imported"
     assert response.data["stale"] is True
     assert response.data["latest_run"] is None
+
+
+@pytest.mark.django_db
+def test_readiness_reports_database_failure():
+    from unittest.mock import patch
+
+    from django.db import DatabaseError
+    from rest_framework.test import APIClient
+
+    api = APIClient()
+    
+    assert api.get("/health/").status_code == 200
+
+    with patch("earthquakes.views.connection.cursor", side_effect=DatabaseError):
+        assert api.get("/health/").status_code == 503

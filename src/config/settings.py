@@ -96,3 +96,13 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": SYNC_INTERVAL_SECONDS,
     },
 }
+
+
+# API documentation -> Swagger UI 
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Earthquake Three Arena API",
+    "DESCRIPTION": "Public, read-only USGS earthquake data. Cursor order is newest stored ID first.",
+    "VERSION": "0.3.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SWAGGER_UI_SETTINGS": {"deepLinking": True, "supportedSubmitMethods": ["get"]},
+}

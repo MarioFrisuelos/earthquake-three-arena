@@ -275,8 +275,30 @@ def test_sync_resumes_after_failed_second_day():
 
         client.fetch.side_effect = None
         client.fetch.return_value = features
-        
+
         assert sync(client, now)["status"] == "completed"
         assert client.fetch.call_args.args[0] == checkpoint
         assert SyncState.objects.get().last_success_at is not None
         assert Earthquake.objects.count() == 2
+
+
+@pytest.mark.django_db(transaction=True)
+def test_competing_connection_skips_import():
+    from unittest.mock import Mock
+
+    import psycopg
+    from django.db import connection
+    from django.utils import timezone
+
+    from earthquakes.ingestion import LOCK_ID, sync
+
+    config = connection.settings_dict
+    client = Mock()
+    with psycopg.connect(
+        dbname=config["NAME"], user=config["USER"], password=config["PASSWORD"],
+        host=config["HOST"], port=config["PORT"] or 5432, autocommit=True,
+    ) as other:
+        other.execute("SELECT pg_advisory_lock(%s)", [LOCK_ID])
+        assert sync(client, timezone.now())["status"] == "skipped"
+        
+    client.fetch.assert_not_called()

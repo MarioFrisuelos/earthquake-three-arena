@@ -299,6 +299,23 @@ def test_competing_connection_skips_import():
         host=config["HOST"], port=config["PORT"] or 5432, autocommit=True,
     ) as other:
         other.execute("SELECT pg_advisory_lock(%s)", [LOCK_ID])
+
         assert sync(client, timezone.now())["status"] == "skipped"
-        
+
     client.fetch.assert_not_called()
+
+
+def test_sync_command_wiring_without_network():
+    from io import StringIO
+    from unittest.mock import patch
+
+    from django.core.management import call_command
+
+    output = StringIO()
+    with patch("earthquakes.management.commands.sync_earthquakes.sync") as perform:
+        perform.return_value = {"status": "completed", "processed": 2}
+        call_command("sync_earthquakes", stdout=output)
+        perform.assert_called_once_with()
+        
+    assert "completed" in output.getvalue()
+

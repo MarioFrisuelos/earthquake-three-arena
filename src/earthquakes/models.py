@@ -11,3 +11,10 @@ class Earthquake(models.Model):
     latitude = models.FloatField()
     depth_km = models.FloatField(null=True)
     source_url = models.URLField(max_length=1000, blank=True)
+
+
+class SyncState(models.Model):
+    name = models.CharField(max_length=32, primary_key=True, default="usgs")
+    history_start = models.DateTimeField()
+    completed_until = models.DateTimeField()
+    last_success_at = models.DateTimeField(null=True)

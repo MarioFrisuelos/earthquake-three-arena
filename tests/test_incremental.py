@@ -25,3 +25,16 @@ def test_event_storage_and_identity():
     
     with pytest.raises(IntegrityError), transaction.atomic():
         Earthquake.objects.create(source_id="prototype-identity", **values)
+
+
+@pytest.mark.django_db
+def test_checkpoint_starts_without_success():
+    from django.utils import timezone
+
+    from earthquakes.models import SyncState
+
+    now = timezone.now()
+    state = SyncState.objects.create(history_start=now, completed_until=now)
+    
+    assert state.pk == "usgs"
+    assert state.last_success_at is None

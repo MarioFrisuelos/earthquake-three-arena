@@ -132,5 +132,46 @@ def test_upsert_repeat_newer_and_older():
     corrected["properties"].update(updated=1796260000000, mag=5.5)
     upsert(validated_batch([corrected])[0])
     upsert(rows)
-    
+
     assert Earthquake.objects.get(source_id=corrected["id"]).magnitude == 5.5
+
+
+@pytest.mark.django_db(transaction=True)
+def test_window_rollback_and_commit():
+    import json
+    from datetime import timedelta
+    from pathlib import Path
+    from unittest.mock import patch
+
+    from django.utils import timezone
+
+    from earthquakes.ingestion import save_window, upsert
+    from earthquakes.models import Earthquake, SyncRun, SyncState
+
+    end = timezone.now()
+    start = end - timedelta(days=1)
+    state = SyncState.objects.create(history_start=start, completed_until=start)
+    run = SyncRun.objects.create(range_start=start, range_end=end)
+    features = json.loads(Path("tests/fixtures/usgs.json").read_text())["features"]
+
+    def crash(rows):
+        upsert(rows)
+        raise RuntimeError("after data, before bookmark")
+
+    with patch("earthquakes.ingestion.upsert", side_effect=crash):
+        with pytest.raises(RuntimeError):
+            save_window(state, run, start, end, features)
+    state.refresh_from_db()
+    run.refresh_from_db()
+
+    assert Earthquake.objects.count() == 0
+    assert state.completed_until == start
+    assert run.windows == 0
+    
+    save_window(state, run, start, end, features)
+    state.refresh_from_db()
+    run.refresh_from_db()
+    
+    assert Earthquake.objects.count() == 2
+    assert state.completed_until == end
+    assert (run.windows, run.processed) == (1, 2)

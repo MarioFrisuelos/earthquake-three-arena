@@ -7,6 +7,8 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.utils import timezone
 
+from .models import SyncRun, SyncState
+
 
 logger = logging.getLogger(__name__)
 
@@ -113,11 +115,12 @@ def validated_batch(features):
 
 def upsert(rows):
     """
-        Insert new source IDs; 
-        update existing ones only when the source is newer.
+    Insert new source IDs; 
+    update existing ones only when the source is newer.
+
+    NOTE: Keep SQL here because a plain ORM bulk update would overwrite newer data
+    NOTE: when an older response is replayed. FIELDS defines the parameter order.
     """
-    # NOTE: Keep SQL here because a plain ORM bulk update would overwrite newer data
-    # NOTE: when an older response is replayed. FIELDS defines the parameter order.
     sql = """
         INSERT INTO earthquakes_earthquake (
             source_id, occurred_at, source_updated_at, magnitude, place,
@@ -135,9 +138,39 @@ def upsert(rows):
             source_url = EXCLUDED.source_url
         WHERE EXCLUDED.source_updated_at > earthquakes_earthquake.source_updated_at
     """
-    
+
     with connection.cursor() as cursor:
         for offset in range(0, len(rows), 1000):
             batch = rows[offset : offset + 1000]
             parameters = [tuple(row[field] for field in FIELDS) for row in batch]
             cursor.executemany(sql, parameters)
+
+
+def save_window(state, run, window_start, window_end, features):
+    """
+    Validate one response 
+    and 
+    commit its rows and progress together.
+    """
+    rows, rejected, sample = validated_batch(features)
+
+    # NOTE: IMPORTANT! No HTTP inside this transaction.
+    # A failure rolls back data AND progress.
+    with transaction.atomic():
+        upsert(rows)
+        state.completed_until = max(state.completed_until, window_end)
+        state.save(update_fields=["completed_until"])
+        run.processed += len(rows)
+        run.rejected += rejected
+        run.windows += 1
+        run.rejection_sample = (run.rejection_sample + sample)[:5]
+        run.save()
+
+    logger.info(
+        "sync_run=%s window=%s..%s processed=%s rejected=%s",
+        run.pk,
+        window_start,
+        window_end,
+        len(rows),
+        rejected,
+    )

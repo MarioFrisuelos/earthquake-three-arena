@@ -4,19 +4,23 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('earthquakes', '0001_initial'),
+        ("earthquakes", "0001_initial"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='SyncState',
+            name="SyncState",
             fields=[
-                ('name', models.CharField(default='usgs', max_length=32, primary_key=True, serialize=False)),
-                ('history_start', models.DateTimeField()),
-                ('completed_until', models.DateTimeField()),
-                ('last_success_at', models.DateTimeField(null=True)),
+                (
+                    "name",
+                    models.CharField(
+                        default="usgs", max_length=32, primary_key=True, serialize=False
+                    ),
+                ),
+                ("history_start", models.DateTimeField()),
+                ("completed_until", models.DateTimeField()),
+                ("last_success_at", models.DateTimeField(null=True)),
             ],
         ),
     ]

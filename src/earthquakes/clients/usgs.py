@@ -23,7 +23,7 @@ class WindowTooLarge(Exception):
 def retry_delay(value):
     if not value:
         return None
-        
+
     try:
         return max(0, int(value))
     except ValueError:
@@ -65,16 +65,16 @@ class USGSClient:
             )
         except (requests.Timeout, requests.ConnectionError) as exc:
             raise RetryableSourceError(type(exc).__name__) from exc
-            
+
         if response.status_code == 429 or response.status_code >= 500:
             raise RetryableSourceError(
                 f"USGS HTTP {response.status_code}",
                 retry_delay(response.headers.get("Retry-After")),
             )
-        
+
         # NOTE: USGS echoes the entire query (including limit=20000) in errors.
-        
-        # We must classify the error message itself, 
+
+        # We must classify the error message itself,
         # never the echoed request.
         error_message = ""
         if response.status_code == 400:

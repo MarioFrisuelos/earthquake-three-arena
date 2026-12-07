@@ -22,7 +22,7 @@ def test_event_storage_and_identity():
 
     assert row.magnitude is None
     assert row.id is not None
-    
+
     with pytest.raises(IntegrityError), transaction.atomic():
         Earthquake.objects.create(source_id="prototype-identity", **values)
 
@@ -35,7 +35,7 @@ def test_checkpoint_starts_without_success():
 
     now = timezone.now()
     state = SyncState.objects.create(history_start=now, completed_until=now)
-    
+
     assert state.pk == "usgs"
     assert state.last_success_at is None
 
@@ -49,7 +49,7 @@ def test_run_defaults_and_latest_order():
     now = timezone.now()
     first = SyncRun.objects.create(range_start=now, range_end=now)
     second = SyncRun.objects.create(range_start=now, range_end=now)
-    
+
     assert SyncRun.objects.first().pk == second.pk
     assert first.status == "running"
     assert (first.processed, first.rejected, first.windows) == (0, 0, 0)
@@ -167,11 +167,11 @@ def test_window_rollback_and_commit():
     assert Earthquake.objects.count() == 0
     assert state.completed_until == start
     assert run.windows == 0
-    
+
     save_window(state, run, start, end, features)
     state.refresh_from_db()
     run.refresh_from_db()
-    
+
     assert Earthquake.objects.count() == 2
     assert state.completed_until == end
     assert (run.windows, run.processed) == (1, 2)
@@ -208,16 +208,16 @@ def test_client_classifies_response_and_closes_session():
                 client.fetch(now, now)
 
             assert caught.value.retry_after == 60
-            
+
             response.status_code = 400
             response.text = "Bad nodata. Usage details: query?limit=20000"
-            
+
             with pytest.raises(SourceError):
                 client.fetch(now, now)
-        
+
         session.assert_called_once()
         session.return_value.close.assert_called_once()
-        
+
         assert session.return_value.get.call_args.kwargs["timeout"] == (5, 30)
 
 
@@ -238,7 +238,7 @@ def test_dense_window_split_and_minimum_failure():
     assert result[0][0] == start
     assert result[0][1] == result[1][0]
     assert result[1][1] == end
-    
+
     client.fetch.side_effect = WindowTooLarge()
     with pytest.raises(SourceError, match="minimum 1 ms"):
         list(windows(client, start, start + timedelta(milliseconds=1)))
@@ -295,8 +295,12 @@ def test_competing_connection_skips_import():
     config = connection.settings_dict
     client = Mock()
     with psycopg.connect(
-        dbname=config["NAME"], user=config["USER"], password=config["PASSWORD"],
-        host=config["HOST"], port=config["PORT"] or 5432, autocommit=True,
+        dbname=config["NAME"],
+        user=config["USER"],
+        password=config["PASSWORD"],
+        host=config["HOST"],
+        port=config["PORT"] or 5432,
+        autocommit=True,
     ) as other:
         other.execute("SELECT pg_advisory_lock(%s)", [LOCK_ID])
 
@@ -316,7 +320,7 @@ def test_sync_command_wiring_without_network():
         perform.return_value = {"status": "completed", "processed": 2}
         call_command("sync_earthquakes", stdout=output)
         perform.assert_called_once_with()
-        
+
     assert "completed" in output.getvalue()
 
 
@@ -343,8 +347,11 @@ def test_output_fields_and_optional_nulls():
 
     now = timezone.now()
     row = Earthquake.objects.create(
-        source_id="serialize-me", occurred_at=now, source_updated_at=now,
-        longitude=0, latitude=0,
+        source_id="serialize-me",
+        occurred_at=now,
+        source_updated_at=now,
+        longitude=0,
+        latitude=0,
     )
     data = EarthquakeSerializer(row).data
 
@@ -363,7 +370,7 @@ def test_filter_validation_before_http():
     from earthquakes.models import Earthquake
 
     query = apply_filters(Earthquake.objects.all(), {"min_magnitude": "4"})
-    
+
     assert "magnitude" in str(query.query)
 
     for raw in ("page_size=501", "min_magnitude=nan", "typo=1", "min_magnitude=4&min_magnitude=7"):
@@ -376,8 +383,8 @@ def test_list_route_filters_cursor_and_read_only():
     """
     What are we testing here?
 
-    The full HTTP -> validation -> SQL -> cursor -> serializer chain works 
-    on test rows, 
+    The full HTTP -> validation -> SQL -> cursor -> serializer chain works
+    on test rows,
     while the importer remains off the request path
     """
 
@@ -389,17 +396,21 @@ def test_list_route_filters_cursor_and_read_only():
     now = timezone.now()
     for i in range(4):
         Earthquake.objects.create(
-            source_id=f"page-{i}", occurred_at=now, source_updated_at=now,
-            longitude=0, latitude=0, magnitude=i,
+            source_id=f"page-{i}",
+            occurred_at=now,
+            source_updated_at=now,
+            longitude=0,
+            latitude=0,
+            magnitude=i,
         )
     api = APIClient()
     first = api.get("/api/v1/earthquakes/?page_size=2")
 
     assert first.status_code == 200
     assert [row["source_id"] for row in first.data["results"]] == ["page-3", "page-2"]
-    
+
     second = api.get(first.data["next"])
-    
+
     assert [row["source_id"] for row in second.data["results"]] == ["page-1", "page-0"]
     assert len(api.get("/api/v1/earthquakes/?min_magnitude=3").data["results"]) == 1
     assert api.get("/api/v1/earthquakes/?page_size=501").status_code == 400
@@ -411,7 +422,7 @@ def test_missing_detail_and_write_rejection():
     from rest_framework.test import APIClient
 
     api = APIClient()
-    
+
     assert api.get("/api/v1/earthquakes/missing/").status_code == 404
     assert api.patch("/api/v1/earthquakes/missing/", {}).status_code == 405
 
@@ -436,7 +447,7 @@ def test_readiness_reports_database_failure():
     from rest_framework.test import APIClient
 
     api = APIClient()
-    
+
     assert api.get("/health/").status_code == 200
 
     with patch("earthquakes.views.connection.cursor", side_effect=DatabaseError):
@@ -450,6 +461,6 @@ def test_timing_header_is_present_on_validation_errors():
     from rest_framework.test import APIClient
 
     response = APIClient().get("/api/v1/earthquakes/?page_size=501")
-    
+
     assert response.status_code == 400
     assert re.fullmatch(r"\d+\.\d{2}ms", response["X-Response-Time"])

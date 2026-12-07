@@ -81,7 +81,7 @@ SYNC_INTERVAL_SECONDS = max(60, int(os.environ.get("SYNC_INTERVAL_SECONDS", "360
 
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://redis:6379/0")
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
-CELERY_TASK_IGNORE_RESULT = True # discards broker task results
+CELERY_TASK_IGNORE_RESULT = True  # discards broker task results
 
 CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
@@ -98,7 +98,7 @@ CELERY_BEAT_SCHEDULE = {
 }
 
 
-# API documentation -> Swagger UI 
+# API documentation -> Swagger UI
 SPECTACULAR_SETTINGS = {
     "TITLE": "Earthquake Three Arena API",
     "DESCRIPTION": "Public, read-only USGS earthquake data. Cursor order is newest stored ID first.",

@@ -7,9 +7,8 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.utils import timezone
 
-from .clients.usgs import SourceError, WindowTooLarge
+from .clients.usgs import SourceError, USGSClient, WindowTooLarge
 from .models import SyncRun, SyncState
-
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +26,7 @@ FIELDS = (
     "source_url",
 )
 
+
 def number(value, optional=False):
     if value is None and optional:
         return None
@@ -34,25 +34,27 @@ def number(value, optional=False):
         raise ValueError("expected a finite number")
     return float(value)
 
+
 def timestamp(value):
     return datetime.fromtimestamp(number(value) / 1000, tz=dt_timezone.utc)
 
+
 def normalize(feature):
     """
-    With this feature, we convert the USGS GeoJSON feature 
+    With this feature, we convert the USGS GeoJSON feature
     into fields we can store inside the DB
     """
     if not isinstance(feature, dict) or feature.get("type") != "Feature":
         raise ValueError("expected a GeoJSON Feature")
-        
+
     source_id = feature.get("id")
 
     if not isinstance(source_id, str) or not source_id.strip() or len(source_id) > 128:
         raise ValueError("invalid source ID")
-    
+
     properties = feature["properties"]
     geometry = feature["geometry"]
-    
+
     if geometry.get("type") != "Point":
         raise ValueError("expected Point geometry")
 
@@ -81,9 +83,10 @@ def normalize(feature):
         "source_url": url,
     }
 
+
 def validated_batch(features):
     """
-    Skip malformed records 
+    Skip malformed records
     and
     keep the newest version of each source ID
     """
@@ -94,14 +97,7 @@ def validated_batch(features):
     for feature in features:
         try:
             row = normalize(feature)
-        except (
-            ValueError, 
-            KeyError, 
-            TypeError, 
-            OverflowError, 
-            OSError, 
-            AttributeError
-        ) as exc:
+        except (ValueError, KeyError, TypeError, OverflowError, OSError, AttributeError) as exc:
             rejected += 1
             if len(sample) < 5:
                 sample.append(f"{type(exc).__name__}: {str(exc)[:150]}")
@@ -110,13 +106,13 @@ def validated_batch(features):
         previous = rows.get(row["source_id"])
         if previous is None or row["source_updated_at"] > previous["source_updated_at"]:
             rows[row["source_id"]] = row
-    
+
     return list(rows.values()), rejected, sample
 
 
 def upsert(rows):
     """
-    Insert new source IDs; 
+    Insert new source IDs;
     update existing ones only when the source is newer.
 
     NOTE: Keep SQL here because a plain ORM bulk update would overwrite newer data
@@ -149,7 +145,7 @@ def upsert(rows):
 
 def windows(client, start, end):
     """
-    Split dense windows recursively; 
+    Split dense windows recursively;
     inclusive boundaries deduplicate safely
     """
     try:
@@ -159,15 +155,15 @@ def windows(client, start, end):
             raise SourceError("USGS cap reached at minimum 1 ms window; checkpoint preserved")
 
         midpoint = start + (end - start) / 2
-        
+
         yield from windows(client, start, midpoint)
         yield from windows(client, midpoint, end)
 
 
 def save_window(state, run, window_start, window_end, features):
     """
-    Validate one response 
-    and 
+    Validate one response
+    and
     commit its rows and progress together.
     """
     rows, rejected, sample = validated_batch(features)
@@ -193,13 +189,15 @@ def save_window(state, run, window_start, window_end, features):
         rejected,
     )
 
+
 #   ===================================
 ##  Locked, resumable importer
 #   ===================================
 
+
 def sync(client=None, now=None):
-    # A caller-supplied client remains caller-owned; 
-    # each real import owns a reusable HTTP session, 
+    # A caller-supplied client remains caller-owned;
+    # each real import owns a reusable HTTP session,
     # including when it fails or skips a held lock.
     now = now or timezone.now()
     if client is not None:
@@ -210,8 +208,8 @@ def sync(client=None, now=None):
 
 def _sync(client, now):
     """
-    Hold one import lock, 
-    resume the saved range, 
+    Hold one import lock,
+    resume the saved range,
     and process daily windows.
     """
     with connection.cursor() as cursor:
@@ -269,7 +267,7 @@ def _sync(client, now):
             run.error = f"{type(exc).__name__}: {exc}"[:1000]
             run.finished_at = timezone.now()
             run.save()
-        
+
         raise
     finally:
         with connection.cursor() as cursor:

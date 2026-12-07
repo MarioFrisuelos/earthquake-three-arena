@@ -20,14 +20,14 @@ class EarthquakeFilters(serializers.Serializer):
                     repeated[key] = "Supply this parameter once"
             if repeated:
                 raise serializers.ValidationError(repeated)
-        
+
         unknown = set(self.initial_data) - set(self.fields)
 
         if unknown:
             raise serializers.ValidationError(
                 {key: "Unknown query parameter" for key in sorted(unknown)}
             )
-        
+
         for field in ("min_magnitude", "max_magnitude"):
             if field in values and not math.isfinite(values[field]):
                 raise serializers.ValidationError({field: "Must be finite"})
@@ -38,7 +38,7 @@ class EarthquakeFilters(serializers.Serializer):
         ):
             if low in values and high in values and values[low] > values[high]:
                 raise serializers.ValidationError({high: f"Must be greater than or equal to {low}"})
-                
+
         return values
 
 

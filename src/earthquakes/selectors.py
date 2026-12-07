@@ -6,6 +6,7 @@ from .models import Earthquake, SyncRun, SyncState
 
 # NOTE: Read queries shared by the HTTP layer and other callers
 
+
 def earthquake_list(params):
     return apply_filters(Earthquake.objects.all(), params)
 

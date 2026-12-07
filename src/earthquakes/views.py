@@ -11,3 +11,8 @@ class EarthquakeList(generics.ListAPIView):
 
     def get_queryset(self):
         return earthquake_list(self.request.query_params)
+
+class EarthquakeDetail(generics.RetrieveAPIView):
+    queryset = Earthquake.objects.all()
+    serializer_class = EarthquakeSerializer
+    lookup_field = "source_id"

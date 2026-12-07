@@ -375,6 +375,7 @@ def test_filter_validation_before_http():
 def test_list_route_filters_cursor_and_read_only():
     """
     What are we testing here?
+
     The full HTTP -> validation -> SQL -> cursor -> serializer chain works 
     on test rows, 
     while the importer remains off the request path
@@ -403,3 +404,13 @@ def test_list_route_filters_cursor_and_read_only():
     assert len(api.get("/api/v1/earthquakes/?min_magnitude=3").data["results"]) == 1
     assert api.get("/api/v1/earthquakes/?page_size=501").status_code == 400
     assert api.post("/api/v1/earthquakes/", {}).status_code == 405
+
+
+@pytest.mark.django_db
+def test_missing_detail_and_write_rejection():
+    from rest_framework.test import APIClient
+
+    api = APIClient()
+    
+    assert api.get("/api/v1/earthquakes/missing/").status_code == 404
+    assert api.patch("/api/v1/earthquakes/missing/", {}).status_code == 405

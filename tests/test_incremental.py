@@ -352,3 +352,21 @@ def test_output_fields_and_optional_nulls():
     assert data["magnitude"] is None
     assert "id" not in data
     assert len(data) == 9
+
+
+@pytest.mark.django_db
+def test_filter_validation_before_http():
+    from django.http import QueryDict
+    from rest_framework.exceptions import ValidationError
+
+    from earthquakes.filters import apply_filters
+    from earthquakes.models import Earthquake
+
+    query = apply_filters(Earthquake.objects.all(), {"min_magnitude": "4"})
+    
+    assert "magnitude" in str(query.query)
+
+    for raw in ("page_size=501", "min_magnitude=nan", "typo=1", "min_magnitude=4&min_magnitude=7"):
+        with pytest.raises(ValidationError):
+            apply_filters(Earthquake.objects.all(), QueryDict(raw))
+

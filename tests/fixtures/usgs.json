@@ -1,0 +1,7 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type": "Feature", "id": "test-earthquake-1", "properties": {"time": 1796256000000, "updated": 1796259600000, "mag": 4.2, "place": "Fixture earthquake", "url": "https://earthquake.usgs.gov/earthquakes/eventpage/test-earthquake-1"}, "geometry": {"type": "Point", "coordinates": [-120.5, 35.2, 10.0]}},
+    {"type": "Feature", "id": "test-earthquake-2", "properties": {"time": 1796256000000, "updated": 1796259600000, "mag": null, "place": null, "url": null}, "geometry": {"type": "Point", "coordinates": [1.0, 2.0, null]}}
+  ]
+}

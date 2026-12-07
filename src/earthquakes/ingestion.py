@@ -192,3 +192,85 @@ def save_window(state, run, window_start, window_end, features):
         len(rows),
         rejected,
     )
+
+#   ===================================
+##  Locked, resumable importer
+#   ===================================
+
+def sync(client=None, now=None):
+    # A caller-supplied client remains caller-owned; 
+    # each real import owns a reusable HTTP session, 
+    # including when it fails or skips a held lock.
+    now = now or timezone.now()
+    if client is not None:
+        return _sync(client, now)
+    with USGSClient() as owned_client:
+        return _sync(owned_client, now)
+
+
+def _sync(client, now):
+    """
+    Hold one import lock, 
+    resume the saved range, 
+    and process daily windows.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_try_advisory_lock(%s)", [LOCK_ID])
+        if not cursor.fetchone()[0]:
+            return {"status": "skipped", "reason": "another import holds the lock"}
+    run = None
+
+    try:
+        # NOTE: With the lock held, a previously running entry can only be abandoned.
+        SyncRun.objects.filter(status="running").update(
+            status="interrupted",
+            finished_at=now,
+            error="Previous importer stopped before completion",
+        )
+
+        history_start = now - timedelta(days=settings.IMPORT_DAYS)
+
+        state, _ = SyncState.objects.get_or_create(
+            name="usgs",
+            defaults={
+                "history_start": history_start,
+                "completed_until": history_start,
+            },
+        )
+
+        start = state.completed_until
+
+        if state.last_success_at is not None:
+            start = max(state.history_start, start - timedelta(days=settings.OVERLAP_DAYS))
+
+        run = SyncRun.objects.create(range_start=start, range_end=now)
+
+        while start < now:
+            end = min(start + timedelta(days=1), now)
+            for window_start, window_end, features in windows(client, start, end):
+                save_window(state, run, window_start, window_end, features)
+            start = end
+
+        state.last_success_at = timezone.now()
+        state.save(update_fields=["last_success_at"])
+        run.status = "completed"
+        run.finished_at = timezone.now()
+        run.save()
+
+        return {
+            "status": "completed",
+            "run_id": run.pk,
+            "processed": run.processed,
+            "rejected": run.rejected,
+        }
+    except Exception as exc:
+        if run is not None:
+            run.status = "failed"
+            run.error = f"{type(exc).__name__}: {exc}"[:1000]
+            run.finished_at = timezone.now()
+            run.save()
+        
+        raise
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_unlock(%s)", [LOCK_ID])

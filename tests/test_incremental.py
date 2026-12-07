@@ -242,3 +242,41 @@ def test_dense_window_split_and_minimum_failure():
     client.fetch.side_effect = WindowTooLarge()
     with pytest.raises(SourceError, match="minimum 1 ms"):
         list(windows(client, start, start + timedelta(milliseconds=1)))
+
+
+@pytest.mark.django_db(transaction=True)
+def test_sync_resumes_after_failed_second_day():
+    import json
+    from datetime import timedelta
+    from pathlib import Path
+    from unittest.mock import Mock
+
+    from django.test import override_settings
+    from django.utils import timezone
+
+    from earthquakes.clients.usgs import RetryableSourceError
+    from earthquakes.ingestion import sync
+    from earthquakes.models import Earthquake, SyncRun, SyncState
+
+    features = json.loads(Path("tests/fixtures/usgs.json").read_text())["features"]
+    now = timezone.now()
+    client = Mock()
+    client.fetch.side_effect = [features, RetryableSourceError("outage")]
+
+    with override_settings(IMPORT_DAYS=2, OVERLAP_DAYS=1):
+        with pytest.raises(RetryableSourceError):
+            sync(client, now)
+
+        checkpoint = SyncState.objects.get().completed_until
+
+        assert checkpoint == now - timedelta(days=1)
+        assert SyncRun.objects.first().status == "failed"
+        assert Earthquake.objects.count() == 2
+
+        client.fetch.side_effect = None
+        client.fetch.return_value = features
+        
+        assert sync(client, now)["status"] == "completed"
+        assert client.fetch.call_args.args[0] == checkpoint
+        assert SyncState.objects.get().last_success_at is not None
+        assert Earthquake.objects.count() == 2

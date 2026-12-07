@@ -6,3 +6,22 @@ def test_django_boots():
 
     assert settings.USE_TZ is True
     assert settings.DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql"
+
+
+@pytest.mark.django_db
+def test_event_storage_and_identity():
+    from django.db import IntegrityError, transaction
+    from django.utils import timezone
+
+    from earthquakes.models import Earthquake
+
+    now = timezone.now()
+    values = dict(occurred_at=now, source_updated_at=now, longitude=0, latitude=0)
+    row = Earthquake.objects.create(source_id="prototype-identity", **values)
+    row.refresh_from_db()
+
+    assert row.magnitude is None
+    assert row.id is not None
+    
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Earthquake.objects.create(source_id="prototype-identity", **values)

@@ -17,6 +17,7 @@ INSTALLED_APPS = [
 # Middleware: security headers, request timing and normal Django HTTP handling
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "earthquakes.middleware.RequestTimingMiddleware",
     "django.middleware.common.CommonMiddleware",
 ]
 

@@ -441,3 +441,15 @@ def test_readiness_reports_database_failure():
 
     with patch("earthquakes.views.connection.cursor", side_effect=DatabaseError):
         assert api.get("/health/").status_code == 503
+
+
+@pytest.mark.django_db
+def test_timing_header_is_present_on_validation_errors():
+    import re
+
+    from rest_framework.test import APIClient
+
+    response = APIClient().get("/api/v1/earthquakes/?page_size=501")
+    
+    assert response.status_code == 400
+    assert re.fullmatch(r"\d+\.\d{2}ms", response["X-Response-Time"])

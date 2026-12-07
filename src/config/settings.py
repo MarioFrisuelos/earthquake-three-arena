@@ -63,6 +63,15 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": "INFO"},
 }
 
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
+    "UNAUTHENTICATED_USER": None,
+    "DEFAULT_PAGINATION_CLASS": "earthquakes.pagination.EarthquakePagination",
+    "PAGE_SIZE": 100,
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
 #   =============================================
 ##  SYNC & CELERY config related
 #   =============================================

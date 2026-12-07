@@ -46,3 +46,19 @@ DATABASES = {
 TIME_ZONE = "UTC"
 USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+
+# NOTE: Import history: first load 90 days, then replay 7 recent days for corrections.
+# NOTE: IMPORTANT -> Set both to at least one day so an accidental zero does not disable imports.
+IMPORT_DAYS = max(1, int(os.environ.get("IMPORT_DAYS", "90")))
+OVERLAP_DAYS = max(1, int(os.environ.get("OVERLAP_DAYS", "7")))
+
+
+# Logging
+# Send app and import progress messages to Docker cli logs
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "INFO"},
+}

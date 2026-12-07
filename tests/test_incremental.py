@@ -185,3 +185,60 @@ def test_retry_after_parsing():
     assert retry_delay(None) is None
     assert retry_delay("not a date") is None
     assert retry_delay("Wed, 01 Jan 2020 00:00:00 GMT") == 0
+
+
+def test_client_classifies_response_and_closes_session():
+    from datetime import datetime, timezone
+    from unittest.mock import patch
+
+    from earthquakes.clients.usgs import RetryableSourceError, SourceError, USGSClient
+
+    now = datetime.now(timezone.utc)
+    with patch("earthquakes.clients.usgs.requests.Session") as session:
+        response = session.return_value.get.return_value
+        response.status_code, response.headers = 204, {}
+
+        with USGSClient() as client:
+            assert client.fetch(now, now) == []
+            assert client.fetch(now, now) == []
+
+            response.status_code = 429
+            response.headers = {"Retry-After": "60"}
+            with pytest.raises(RetryableSourceError) as caught:
+                client.fetch(now, now)
+
+            assert caught.value.retry_after == 60
+            
+            response.status_code = 400
+            response.text = "Bad nodata. Usage details: query?limit=20000"
+            
+            with pytest.raises(SourceError):
+                client.fetch(now, now)
+        
+        session.assert_called_once()
+        session.return_value.close.assert_called_once()
+        
+        assert session.return_value.get.call_args.kwargs["timeout"] == (5, 30)
+
+
+def test_dense_window_split_and_minimum_failure():
+    from datetime import datetime, timedelta, timezone
+    from unittest.mock import Mock
+
+    from earthquakes.clients.usgs import SourceError, WindowTooLarge
+    from earthquakes.ingestion import windows
+
+    start = datetime.now(timezone.utc)
+    end = start + timedelta(days=1)
+    client = Mock()
+    client.fetch.side_effect = [WindowTooLarge(), ["left"], ["right"]]
+    result = list(windows(client, start, end))
+
+    assert len(result) == 2
+    assert result[0][0] == start
+    assert result[0][1] == result[1][0]
+    assert result[1][1] == end
+    
+    client.fetch.side_effect = WindowTooLarge()
+    with pytest.raises(SourceError, match="minimum 1 ms"):
+        list(windows(client, start, start + timedelta(milliseconds=1)))

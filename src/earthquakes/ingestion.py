@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.utils import timezone
 
+from .clients.usgs import SourceError, WindowTooLarge
 from .models import SyncRun, SyncState
 
 
@@ -144,6 +145,23 @@ def upsert(rows):
             batch = rows[offset : offset + 1000]
             parameters = [tuple(row[field] for field in FIELDS) for row in batch]
             cursor.executemany(sql, parameters)
+
+
+def windows(client, start, end):
+    """
+    Split dense windows recursively; 
+    inclusive boundaries deduplicate safely
+    """
+    try:
+        yield start, end, client.fetch(start, end)
+    except WindowTooLarge:
+        if end - start <= timedelta(milliseconds=1):
+            raise SourceError("USGS cap reached at minimum 1 ms window; checkpoint preserved")
+
+        midpoint = start + (end - start) / 2
+        
+        yield from windows(client, start, midpoint)
+        yield from windows(client, midpoint, end)
 
 
 def save_window(state, run, window_start, window_end, features):

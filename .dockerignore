@@ -1,0 +1,11 @@
+*
+!pyproject.toml
+!poetry.lock
+!src/
+!src/**
+!tests/
+!tests/**
+!docker/
+!docker/**
+**/__pycache__
+**/*.pyc

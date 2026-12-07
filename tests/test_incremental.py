@@ -370,3 +370,36 @@ def test_filter_validation_before_http():
         with pytest.raises(ValidationError):
             apply_filters(Earthquake.objects.all(), QueryDict(raw))
 
+
+@pytest.mark.django_db
+def test_list_route_filters_cursor_and_read_only():
+    """
+    What are we testing here?
+    The full HTTP -> validation -> SQL -> cursor -> serializer chain works 
+    on test rows, 
+    while the importer remains off the request path
+    """
+
+    from django.utils import timezone
+    from rest_framework.test import APIClient
+
+    from earthquakes.models import Earthquake
+
+    now = timezone.now()
+    for i in range(4):
+        Earthquake.objects.create(
+            source_id=f"page-{i}", occurred_at=now, source_updated_at=now,
+            longitude=0, latitude=0, magnitude=i,
+        )
+    api = APIClient()
+    first = api.get("/api/v1/earthquakes/?page_size=2")
+
+    assert first.status_code == 200
+    assert [row["source_id"] for row in first.data["results"]] == ["page-3", "page-2"]
+    
+    second = api.get(first.data["next"])
+    
+    assert [row["source_id"] for row in second.data["results"]] == ["page-1", "page-0"]
+    assert len(api.get("/api/v1/earthquakes/?min_magnitude=3").data["results"]) == 1
+    assert api.get("/api/v1/earthquakes/?page_size=501").status_code == 400
+    assert api.post("/api/v1/earthquakes/", {}).status_code == 405

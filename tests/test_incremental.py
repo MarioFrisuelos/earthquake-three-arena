@@ -38,3 +38,19 @@ def test_checkpoint_starts_without_success():
     
     assert state.pk == "usgs"
     assert state.last_success_at is None
+
+
+@pytest.mark.django_db
+def test_run_defaults_and_latest_order():
+    from django.utils import timezone
+
+    from earthquakes.models import SyncRun
+
+    now = timezone.now()
+    first = SyncRun.objects.create(range_start=now, range_end=now)
+    second = SyncRun.objects.create(range_start=now, range_end=now)
+    
+    assert SyncRun.objects.first().pk == second.pk
+    assert first.status == "running"
+    assert (first.processed, first.rejected, first.windows) == (0, 0, 0)
+    assert first.rejection_sample == []

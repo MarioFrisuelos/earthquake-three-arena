@@ -18,3 +18,19 @@ class SyncState(models.Model):
     history_start = models.DateTimeField()
     completed_until = models.DateTimeField()
     last_success_at = models.DateTimeField(null=True)
+
+
+class SyncRun(models.Model):
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True)
+    status = models.CharField(max_length=16, default="running")
+    range_start = models.DateTimeField()
+    range_end = models.DateTimeField()
+    processed = models.PositiveIntegerField(default=0)
+    rejected = models.PositiveIntegerField(default=0)
+    windows = models.PositiveIntegerField(default=0)
+    error = models.TextField(blank=True)
+    rejection_sample = models.JSONField(default=list)
+
+    class Meta:
+        ordering = ["-id"]

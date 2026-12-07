@@ -414,3 +414,15 @@ def test_missing_detail_and_write_rejection():
     
     assert api.get("/api/v1/earthquakes/missing/").status_code == 404
     assert api.patch("/api/v1/earthquakes/missing/", {}).status_code == 405
+
+
+@pytest.mark.django_db
+def test_status_before_any_import():
+    from rest_framework.test import APIClient
+
+    response = APIClient().get("/api/v1/sync-status/")
+    
+    assert response.status_code == 200
+    assert response.data["status"] == "not_imported"
+    assert response.data["stale"] is True
+    assert response.data["latest_run"] is None

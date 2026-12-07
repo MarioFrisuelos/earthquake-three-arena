@@ -34,11 +34,11 @@ def number(value, optional=False):
 def timestamp(value):
     return datetime.fromtimestamp(number(value) / 1000, tz=dt_timezone.utc)
 
-"""
-With this feature, we convert the USGS GeoJSON feature 
-into fields we can store inside the DB
-"""
 def normalize(feature):
+    """
+    With this feature, we convert the USGS GeoJSON feature 
+    into fields we can store inside the DB
+    """
     if not isinstance(feature, dict) or feature.get("type") != "Feature":
         raise ValueError("expected a GeoJSON Feature")
         
@@ -77,3 +77,35 @@ def normalize(feature):
         "depth_km": number(depth, optional=True),
         "source_url": url,
     }
+
+def validated_batch(features):
+    """
+    Skip malformed records 
+    and
+    keep the newest version of each source ID
+    """
+    rows = {}
+    rejected = 0
+    sample = []
+
+    for feature in features:
+        try:
+            row = normalize(feature)
+        except (
+            ValueError, 
+            KeyError, 
+            TypeError, 
+            OverflowError, 
+            OSError, 
+            AttributeError
+        ) as exc:
+            rejected += 1
+            if len(sample) < 5:
+                sample.append(f"{type(exc).__name__}: {str(exc)[:150]}")
+            continue
+
+        previous = rows.get(row["source_id"])
+        if previous is None or row["source_updated_at"] > previous["source_updated_at"]:
+            rows[row["source_id"]] = row
+    
+    return list(rows.values()), rejected, sample

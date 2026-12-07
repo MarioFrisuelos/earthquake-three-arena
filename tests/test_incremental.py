@@ -87,8 +87,26 @@ def test_normalize_one_record():
 
     assert optional["magnitude"] is None
     assert optional["place"] == optional["source_url"] == ""
-    
+
     bad = copy.deepcopy(features[0])
     bad["geometry"]["coordinates"][1] = 91
     with pytest.raises(ValueError, match="coordinates"):
         normalize(bad)
+
+
+def test_batch_rejects_bad_records_and_keeps_newest():
+    import copy
+    import json
+    from pathlib import Path
+
+    from earthquakes.ingestion import validated_batch
+
+    features = json.loads(Path("tests/fixtures/usgs.json").read_text())["features"]
+    corrected = copy.deepcopy(features[0])
+    corrected["properties"].update(updated=1796260000000, mag=5.5)
+    rows, rejected, sample = validated_batch([corrected, features[0], features[1], {}])
+    
+    assert len(rows) == 2
+    assert rows[0]["magnitude"] == 5.5
+    assert rejected == 1
+    assert len(sample) == 1

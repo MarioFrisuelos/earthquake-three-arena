@@ -105,8 +105,32 @@ def test_batch_rejects_bad_records_and_keeps_newest():
     corrected = copy.deepcopy(features[0])
     corrected["properties"].update(updated=1796260000000, mag=5.5)
     rows, rejected, sample = validated_batch([corrected, features[0], features[1], {}])
-    
+
     assert len(rows) == 2
     assert rows[0]["magnitude"] == 5.5
     assert rejected == 1
     assert len(sample) == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_upsert_repeat_newer_and_older():
+    import copy
+    import json
+    from pathlib import Path
+
+    from earthquakes.ingestion import upsert, validated_batch
+    from earthquakes.models import Earthquake
+
+    features = json.loads(Path("tests/fixtures/usgs.json").read_text())["features"]
+    rows, _, _ = validated_batch(features)
+    upsert(rows)
+    upsert(rows)
+
+    assert Earthquake.objects.count() == 2
+
+    corrected = copy.deepcopy(features[0])
+    corrected["properties"].update(updated=1796260000000, mag=5.5)
+    upsert(validated_batch([corrected])[0])
+    upsert(rows)
+    
+    assert Earthquake.objects.get(source_id=corrected["id"]).magnitude == 5.5

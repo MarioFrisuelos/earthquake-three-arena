@@ -109,3 +109,35 @@ def validated_batch(features):
             rows[row["source_id"]] = row
     
     return list(rows.values()), rejected, sample
+
+
+def upsert(rows):
+    """
+        Insert new source IDs; 
+        update existing ones only when the source is newer.
+    """
+    # NOTE: Keep SQL here because a plain ORM bulk update would overwrite newer data
+    # NOTE: when an older response is replayed. FIELDS defines the parameter order.
+    sql = """
+        INSERT INTO earthquakes_earthquake (
+            source_id, occurred_at, source_updated_at, magnitude, place,
+            longitude, latitude, depth_km, source_url
+        )
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (source_id) DO UPDATE SET
+            occurred_at = EXCLUDED.occurred_at,
+            source_updated_at = EXCLUDED.source_updated_at,
+            magnitude = EXCLUDED.magnitude,
+            place = EXCLUDED.place,
+            longitude = EXCLUDED.longitude,
+            latitude = EXCLUDED.latitude,
+            depth_km = EXCLUDED.depth_km,
+            source_url = EXCLUDED.source_url
+        WHERE EXCLUDED.source_updated_at > earthquakes_earthquake.source_updated_at
+    """
+    
+    with connection.cursor() as cursor:
+        for offset in range(0, len(rows), 1000):
+            batch = rows[offset : offset + 1000]
+            parameters = [tuple(row[field] for field in FIELDS) for row in batch]
+            cursor.executemany(sql, parameters)

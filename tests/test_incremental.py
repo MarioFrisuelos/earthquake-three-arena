@@ -62,6 +62,33 @@ def test_number_and_timestamp_validation():
     assert number(4) == 4.0
     assert number(None, optional=True) is None
     assert timestamp(0).isoformat() == "1970-01-01T00:00:00+00:00"
+
     for value in (True, "4", float("nan"), float("inf"), None):
         with pytest.raises(ValueError):
             number(value)
+
+
+def test_normalize_one_record():
+    import copy
+    import json
+    from pathlib import Path
+
+    from earthquakes.ingestion import normalize
+
+    features = json.loads(Path("tests/fixtures/usgs.json").read_text())["features"]
+    row = normalize(features[0])
+
+    assert row["source_id"] == "test-earthquake-1"
+    assert row["longitude"] == -120.5
+    assert row["latitude"] == 35.2
+    assert row["occurred_at"].utcoffset().total_seconds() == 0
+
+    optional = normalize(features[1])
+
+    assert optional["magnitude"] is None
+    assert optional["place"] == optional["source_url"] == ""
+    
+    bad = copy.deepcopy(features[0])
+    bad["geometry"]["coordinates"][1] = 91
+    with pytest.raises(ValueError, match="coordinates"):
+        normalize(bad)

@@ -330,5 +330,25 @@ def test_task_honors_minimum_retry_delay():
         with patch.object(sync_earthquakes, "retry", side_effect=RuntimeError("retry")) as retry:
             with pytest.raises(RuntimeError, match="retry"):
                 sync_earthquakes.run()
-                
+
             assert retry.call_args.kwargs["countdown"] >= 100
+
+
+@pytest.mark.django_db
+def test_output_fields_and_optional_nulls():
+    from django.utils import timezone
+
+    from earthquakes.models import Earthquake
+    from earthquakes.serializers import EarthquakeSerializer
+
+    now = timezone.now()
+    row = Earthquake.objects.create(
+        source_id="serialize-me", occurred_at=now, source_updated_at=now,
+        longitude=0, latitude=0,
+    )
+    data = EarthquakeSerializer(row).data
+
+    assert data["source_id"] == "serialize-me"
+    assert data["magnitude"] is None
+    assert "id" not in data
+    assert len(data) == 9

@@ -4,6 +4,12 @@ This solution implements the proposed **Track 02: "Ingest and Serve at Scale"** 
 
 ---
 
+## Documentation
+
+#### [>> How to run this solution step by step](docs/HOW-TO-RUN.md)
+#### [>> Understand data flow of the solution](docs/DATA-FLOW.md)
+
+
 ## Dependencies
 
 Track 2 is about importing public data regularly, storing it in PostgreSQL, then serving it through a fast API with filtering and pagination.
@@ -41,9 +47,11 @@ The app still needs to handle:
 - Partial failures
 - Messy data correctly.
 
-
+<br>
 ---
 
 **Author:** Mario Frisuelos  
-**Last updated:** 7th December 2026  
-**Version:** 1.0
+**Prototype Created:** 6th December 2026  
+**Solution Implemented:** 7th December 2026  
+**Last Updated:** 8th December 2026  
+**Version:** 1.0  

@@ -40,14 +40,6 @@ These are implementation choices rather than specific Track 2 requirements.
 - **Ruff** — Checks code quality and formatting.
 
 <br>
-
-*** IMPORTANT ***
-The app still needs to handle: 
-- Duplicate records 
-- Partial failures
-- Messy data correctly.
-
-<br>
 ---
 
 **Author:** Mario Frisuelos  
